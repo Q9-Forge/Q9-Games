@@ -341,3 +341,19 @@ The marked adaptation adds front-end hooks, uses byte-safe word copies,
 checks call-frame space and implements the seeded random sequence used
 by Frotz for Raaka-Tu. The Q9 front end handles terminal I/O, story loading
 and checkpoints.
+
+## Pi 400 flashable game images
+
+After building the ARM64 games, run `python3 release_overlay.py /tmp/q9-games`
+to stage Beacon, Bayou Crossing, Adventure Department, both interpreters,
+notices and matching shell procedures. Supply the directory to the Q9-OS
+release builder with `--target pi400 --profile complete --games /tmp/q9-games`.
+For Wi-Fi, build the OS with the pinned wolfSSL checkout and supply the three
+verified BCM43456 files via `--pi400-wifi-firmware DIRECTORY`. Enter network
+credentials on the individual card.
+
+For a personal demo card, build the Sierra collection, Kalah, CGFX, Walk,
+Pyramid Solitaire and q9demo first. Run the overlay command with
+`--personal` and a new destination. It includes the 18-title window demo,
+native games, WildBits themes and graphics demos. Use the generated
+SHA256SUMS and INSTALL.md next to each compressed image.
