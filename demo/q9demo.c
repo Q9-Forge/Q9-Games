@@ -1,4 +1,5 @@
 /* Q9 WINMAN demonstration. Only the children's standard paths are redirected. */
+#include "stdio.h"
 #include "programs/user.h"
 
 static int pane[4], child[4], error;
@@ -201,6 +202,10 @@ static void run(void)
 }
 int main(int argc, char **argv)
 {
+    if (argc == 2 && argv[1][0] == '-' && argv[1][1] == '?' && !argv[1][2]) {
+        fputs("Usage: q9demo [--trace]\r", stdout);
+        return 0;
+    }
     trace = argc == 2 && equal(argv[1], "--trace");
     for (int i = 0; i < 4; i++) {
         char name[] = "/w1";

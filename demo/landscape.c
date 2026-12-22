@@ -1,4 +1,5 @@
 /* Dusk on the lake. The palette animates water without repainting the scene. */
+#include "stdio.h"
 #include <cgfx/extended.h>
 #include <programs/user.h>
 
@@ -78,8 +79,12 @@ static error_code scene(path_id p)
     return 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 2 && argv[1][0] == '-' && argv[1][1] == '?' && !argv[1][2]) {
+        fputs("Usage: cgfx\r", stdout);
+        return 0;
+    }
     int w, h;
     if (_gs_scsz(1,&w,&h)) return 208;
     error_code err = scene(1);
