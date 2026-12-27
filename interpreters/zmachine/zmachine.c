@@ -238,6 +238,10 @@ static void opcode_restore(void) { doBranch(checkpoint(0)); }
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && argv[1][0] == '-' && argv[1][1] == '?' && !argv[1][2]) {
+        fputs("Usage: zmachine [name or path]\r", stdout);
+        return 0;
+    }
     if (argc == 3 && !strcmp(argv[1], "--demo")) {
         if (!strcmp(argv[2], "beacon")) demo_story = 1;
         else if (!strcmp(argv[2], "raakatu")) demo_story = 2;

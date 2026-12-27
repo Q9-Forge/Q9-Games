@@ -353,6 +353,10 @@ void agi_save_data_close(void *p) { (void)p; }
 #include "../../demo/agi.h"
 int main(int argc, char **argv)
 {
+    if (argc == 2 && argv[1][0] == '-' && argv[1][1] == '?' && !argv[1][2]) {
+        fputs("Usage: agi [name or path]\r", stdout);
+        return 0;
+    }
     demo_mode = argc == 3 && !strcmp(argv[1], "--demo");
     int gallery = demo_mode && !strcmp(argv[2], "dept");
     if (demo_mode && !gallery && strcmp(argv[2], "bayou"))

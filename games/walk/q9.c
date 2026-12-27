@@ -126,6 +126,10 @@ static int animate(int demo)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && argv[1][0] == '-' && argv[1][1] == '?' && !argv[1][2]) {
+        fputs("Usage: walk [demo]\r", stdout);
+        return 0;
+    }
     int demo = argc == 2 && !strcmp(argv[1],"demo");
     if (argc != 1 && !demo) {
         fputs("Usage: walk [demo]\r\n",stderr);

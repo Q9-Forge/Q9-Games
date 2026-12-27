@@ -45,4 +45,15 @@ static void scanword(int *word)
 void humove(void);
 void comove(void);
 void swap(char *,char *);
+#define main kalah_main
 #include "engine.inc"
+#undef main
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && !strcmp(argv[1], "-?")) {
+        fputs("Usage: kalah\rPurpose: Play Kalah or Pigeon Plague.\r", stdout);
+        return 0;
+    }
+    return kalah_main();
+}
