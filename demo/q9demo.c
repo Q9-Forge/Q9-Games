@@ -119,7 +119,7 @@ static void command(int i, unsigned round)
 {
     switch (i) {
     case 0:
-        start(i, "list", round % 2 ? "/dd/CMDS/wdev" : "/dd/CMDS/wstack");
+        start(i, "list", round % 2 ? "/dd/SCRIPTS/wdev" : "/dd/SCRIPTS/wstack");
         break;
     case 1:
         if (round % 2)
@@ -136,7 +136,7 @@ static void command(int i, unsigned round)
             start(i, "mfree", "");
         break;
     case 3:
-        start(i, "list", round % 2 ? "/dd/CMDS/wgrid" : "/dd/CMDS/wcolors");
+        start(i, "list", round % 2 ? "/dd/SCRIPTS/wgrid" : "/dd/SCRIPTS/wcolors");
         break;
     }
 }

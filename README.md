@@ -357,3 +357,19 @@ Pyramid Solitaire and q9demo first. Run the overlay command with
 `--personal` and a new destination. It includes the 18-title window demo,
 native games, WildBits themes and graphics demos. Use the generated
 SHA256SUMS and INSTALL.md next to each compressed image.
+
+### Native x86-64 desktop
+
+Use the sibling Q9-OS and Q9-Tools checkouts, Clang, LLD and LLVM tools.
+Set NITROS9_GAMES_ROOT to the local pinned nitros9-games checkout. Use
+the same staged story and AGI data as the ARM64 build. The launcher
+and interpreters are compiled for x86-64. No ARM binaries are installed.
+
+    python3 x86_64.py
+
+The output under build/x86-64/DD contains CMDS, SCRIPTS, SYS and links to
+validated bundles in build/DD/GAMES. For a personal system with the pinned
+Sierra collection already staged, append --sierra. Follow links when
+copying to FAT. Preserve startup and the device's local configuration.
+Run games at the local shell, q9demo for the mixed demonstration or
+allgames for the mosaic. The desktop requires a graphics-capable console.
