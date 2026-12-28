@@ -7,7 +7,7 @@ import tempfile
 REVISION = '893ba985419d479ed610e68130450a1bfd81ba7f'
 
 
-def build(out, kernel, tools, cc):
+def build(out, kernel, tools, cc, cpu=None):
     root = Path(__file__).resolve().parents[1]
     default = root.parent.parent/'coco-shelf/nitros9-c-libs'
     checkout = Path(os.environ.get('NITROS9_C_LIBS_ROOT', default))
@@ -26,5 +26,5 @@ def build(out, kernel, tools, cc):
         env['CPATH'] = os.pathsep.join([*(str(p) for p in includes), *filter(None, [env.get('CPATH')])])
         subprocess.run(['make', '-s', '-C', Path(tmp)/'cgfx/q9', 'all',
                         f'OUT={dest}', f'KERNEL={kernel}', f'TOOLS={tools}/common/include',
-                        f'Q9_CC={cc}'], check=True, env=env)
+                        f'Q9_CC={cc}', *(['Q9_FLAGS='+' '.join(cpu+['-mgeneral-regs-only'])] if cpu else [])], check=True, env=env)
     return dest

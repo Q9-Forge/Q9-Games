@@ -18,6 +18,7 @@ target.add_argument('--walk', action='store_true', help='build Walk 1.2 with its
 target.add_argument('--cgfx', action='store_true', help='build the indexed CGFX landscape demo')
 target.add_argument('--demo', action='store_true', help='build the Pi window demo launcher')
 target.add_argument('--agi', action='store_true', help='build the AGI v2 interpreter and free games')
+args.add_argument('--x86-64', action='store_true', help='build a native x86-64 command')
 args.add_argument('--host', action='store_true')
 args.add_argument('--sanitize', action='store_true')
 args.add_argument('--games', nargs='*', metavar='NAME',
@@ -41,10 +42,12 @@ if opts.list:
     for name, (_, version, serial) in catalog().items():
         print(f'{name:20} release {version}, serial {serial.decode()}')
     sys.exit(0)
-out = root / 'build'
-out.mkdir(exist_ok=True)
+if opts.x86_64 and opts.host:
+    args.error('select one target')
+out = root / 'build' / ('x86-64' if opts.x86_64 else '')
+out.mkdir(exist_ok=True,parents=True)
 names = opts.games if opts.games is not None else DEFAULT
-kernel = Path(os.getenv('Q9_OS_ROOT','../Q9-OS')).resolve()/'kernel/ports/arm64'
+kernel = Path(os.getenv('Q9_OS_ROOT','../Q9-OS')).resolve()/'kernel/ports'/('x86_64' if opts.x86_64 else 'arm64')
 command = 'agi' if opts.agi else 'zmachine'
 sources = ['interpreters/zmachine/zmachine.c']
 extra = []
@@ -89,7 +92,7 @@ elif opts.agi:
     pinned = [name for name in selected if name in sierra.GAMES]
     if pinned:
         sierra.stage(pinned)
-    src, sources = prepare(out)
+    src, sources = prepare(root/'build')
     sources += ['interpreters/agi/platform.c', 'interpreters/agi/resources.c', 'interpreters/agi/synth.c']
     extra = ['-I'+str(src), '-I'+str(kernel.parents[2]/'driver/video/common'), '-I'+str(kernel.parents[2]/'driver/video/pi400'),
              '-include','interpreters/agi/compat.h','-Wno-deprecated-non-prototype']
@@ -106,41 +109,50 @@ if opts.host:
 
 tools = Path(os.getenv('Q9_TOOLS_ROOT','../Q9-Tools')).resolve()/'ports'
 sys.path.insert(0,str(kernel))
-from shared_module import build_shared
+if opts.x86_64:
+    sys.path.insert(0,str(kernel.parents[2]/'tools'))
+    from build_ssh import private_program
+    from q9build.module_format import X86_64_MODULE_SYNC
+else:
+    from shared_module import build_shared
 cc = os.getenv('Q9A_CC','clang')
 ld = os.getenv('Q9A_LD','ld.lld')
 nm = os.getenv('LLVM_NM') or shutil.which('llvm-nm') or '/opt/homebrew/opt/llvm/bin/llvm-nm'
-flags += ['--target=aarch64-none-elf','-mcpu=cortex-a72','-ffreestanding','-fno-builtin',
+cpu = (['--target=x86_64-none-elf','-mno-red-zone','-D__Q9_NATIVE64__=1','-DQ9_NATIVE_DATA_SIZE=4088']
+       if opts.x86_64 else ['--target=aarch64-none-elf','-mcpu=cortex-a72','-mstrict-align','-ffixed-x28','-D__Q9_ARM64__=1'])
+flags += [*cpu,'-ffreestanding','-fno-builtin','-mgeneral-regs-only',
           '-fno-stack-protector','-fpie','-fvisibility=hidden','-fno-jump-tables',
-          '-mgeneral-regs-only','-mstrict-align','-ffixed-x28','-D__Q9_ARM64__=1',
           f'-DQ9A_TOOL_NAME="{command}"',
           '-I'+str(tools/'common/include'),'-I'+str(kernel),
           '-I'+str(kernel.parents[2]/'include'),'-I'+str(kernel.parents[1]/'native'),'-I'+str(kernel.parents[2]/'lib/q9rt/native')]
 libraries = []
 if opts.cgfx or opts.walk or opts.solitaire:
     from demo.cgfx import build
-    cgfx = build(out, kernel, tools, cc)
+    cgfx = build(out, kernel, tools, cc, cpu if opts.x86_64 else None)
     extra += ['-I'+str(cgfx/'include'), '-Wall', '-Wextra', '-Werror']
     libraries.append(cgfx/'libcgfx.a')
 name = out/(command+'-name.S')
 name.write_text(f'.section .rodata.module_name,"a"\n.global q9a_module_name\nq9a_module_name:\n.asciz "{command}"\n')
 objects = []
-for i, path in enumerate([kernel/'programs/start.S', *sources, tools/'common/native_start.c',
+for i, path in enumerate([kernel/('program_start.S' if opts.x86_64 else 'programs/start.S'), *sources, tools/'common/native_start.c',
                           tools/'common/native_runtime.c', name]):
     obj = out/f'{command}-part{i}.o'
     run(cc,*flags,*(extra if path in sources else []),'-c',path,'-o',obj)
     objects.append(obj)
 elf = out/(command+'.elf')
-run(ld,'-m','aarch64elf','-static','--emit-relocs','--no-relax','-T',
-    kernel/'programs/shared_program.ld','-o',elf,*objects,*libraries)
-symbols = subprocess.check_output([nm,'-n',elf],text=True).splitlines()
-offset = next(int(row.split()[0],16) for row in symbols if row.endswith(' q9a_module_name'))
-module = build_shared(elf.read_bytes(),offset,stack_size=65536 if opts.agi else 32768)
+if opts.x86_64:
+    module = private_program(elf, [*objects,*libraries], X86_64_MODULE_SYNC)
+else:
+    run(ld,'-m','aarch64elf','-static','--emit-relocs','--no-relax','-T',
+        kernel/'programs/shared_program.ld','-o',elf,*objects,*libraries)
+    symbols = subprocess.check_output([nm,'-n',elf],text=True).splitlines()
+    offset = next(int(row.split()[0],16) for row in symbols if row.endswith(' q9a_module_name'))
+    module = build_shared(elf.read_bytes(),offset,stack_size=65536 if opts.agi else 32768)
 dest = out/'DD/CMDS'/command
 dest.parent.mkdir(parents=True,exist_ok=True)
 dest.write_bytes(module)
 dest.chmod(0o755)
-if not opts.kalah and not opts.agi and not opts.demo and not opts.cgfx and not opts.walk and not opts.solitaire:
+if not opts.x86_64 and not opts.kalah and not opts.agi and not opts.demo and not opts.cgfx and not opts.walk and not opts.solitaire:
     stage(names)
 if opts.agi:
     (out/'agi.json').write_text(json.dumps(selected, indent=2)+'\n')
