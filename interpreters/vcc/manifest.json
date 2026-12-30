@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "command": "CMDS/vcc",
+  "launcher": "SCRIPTS/joust",
+  "manifest": "GAMES/COCO3/manifest.json",
+  "media": {
+    "basic": "GAMES/COCO3/coco3.rom",
+    "disk_rom": "GAMES/COCO3/disk11.rom",
+    "joust": "GAMES/COCO3/joust.dsk"
+  },
+  "targets": {
+    "arm64": "build/DD/CMDS/vcc",
+    "x86-64": "build/x86-64/DD/CMDS/vcc"
+  }
+}

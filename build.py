@@ -17,6 +17,7 @@ target.add_argument('--solitaire', action='store_true', help='build Pyramid Soli
 target.add_argument('--walk', action='store_true', help='build Walk 1.2 with its original icons')
 target.add_argument('--cgfx', action='store_true', help='build the indexed CGFX landscape demo')
 target.add_argument('--demo', action='store_true', help='build the Pi window demo launcher')
+target.add_argument('--vcc', action='store_true', help='build the shared VCC CoCo 3 command')
 target.add_argument('--agi', action='store_true', help='build the AGI v2 interpreter and free games')
 args.add_argument('--x86-64', action='store_true', help='build a native x86-64 command')
 args.add_argument('--host', action='store_true')
@@ -80,6 +81,14 @@ elif opts.demo:
         args.error('--demo builds the Q9 launcher only')
     command = 'q9demo'
     sources = ['demo/q9demo.c']
+elif opts.vcc:
+    if opts.games is not None:
+        args.error('--vcc takes ROM and disk paths at runtime')
+    from interpreters.vcc.upstream import prepare
+    source_dir, cpu_source = prepare(root / 'build', out)
+    command = 'vcc'
+    sources = ['interpreters/vcc/' + name + '.c' for name in ('frontend', 'diagnostic', 'machine', 'disk', 'video')] + [cpu_source]
+    extra = ['-I' + str(source_dir), '-I' + str(root / 'interpreters/vcc')]
 elif opts.agi:
     from agipack import stage as stage_agi
     from games.bayou.demo import resources
@@ -126,7 +135,7 @@ flags += [*cpu,'-ffreestanding','-fno-builtin','-mgeneral-regs-only',
           '-I'+str(tools/'common/include'),'-I'+str(kernel),
           '-I'+str(kernel.parents[2]/'include'),'-I'+str(kernel.parents[1]/'native'),'-I'+str(kernel.parents[2]/'lib/q9rt/native')]
 libraries = []
-if opts.cgfx or opts.walk or opts.solitaire:
+if opts.cgfx or opts.walk or opts.solitaire or opts.vcc:
     from demo.cgfx import build
     cgfx = build(out, kernel, tools, cc, cpu if opts.x86_64 else None)
     extra += ['-I'+str(cgfx/'include'), '-Wall', '-Wextra', '-Werror']
@@ -137,7 +146,8 @@ objects = []
 for i, path in enumerate([kernel/('program_start.S' if opts.x86_64 else 'programs/start.S'), *sources, tools/'common/native_start.c',
                           tools/'common/native_runtime.c', name]):
     obj = out/f'{command}-part{i}.o'
-    run(cc,*flags,*(extra if path in sources else []),'-c',path,'-o',obj)
+    warnings = ['-Wno-char-subscripts', '-Wno-unused-variable', '-Wno-misleading-indentation'] if opts.vcc and path == cpu_source else []
+    run(cc,*flags,*(extra if path in sources else []),*warnings,'-c',path,'-o',obj)
     objects.append(obj)
 elf = out/(command+'.elf')
 if opts.x86_64:
@@ -152,7 +162,7 @@ dest = out/'DD/CMDS'/command
 dest.parent.mkdir(parents=True,exist_ok=True)
 dest.write_bytes(module)
 dest.chmod(0o755)
-if not opts.x86_64 and not opts.kalah and not opts.agi and not opts.demo and not opts.cgfx and not opts.walk and not opts.solitaire:
+if not opts.x86_64 and not opts.kalah and not opts.agi and not opts.demo and not opts.cgfx and not opts.walk and not opts.solitaire and not opts.vcc:
     stage(names)
 if opts.agi:
     (out/'agi.json').write_text(json.dumps(selected, indent=2)+'\n')
