@@ -137,7 +137,8 @@ void vcc_reset(const uint8_t *basic, const uint8_t *disk_rom, size_t rom_size,
     vcc.basic = basic;
     vcc.disk_rom = disk_rom;
     vcc.disk_rom_size = rom_size;
-    vcc.disk = (struct vcc_disk){.image=disk,.size=disk_size,.command=16,.stepping=1,.index_status=1};
+    vcc.disk = (struct vcc_disk){.image=disk,.size=disk_size,.sides=vcc_fdc_sides(disk,disk_size),
+                                 .command=16,.stepping=1,.index_status=1};
     vcc_joystick(32,32,0);
     MC6809Init();
     MC6809Reset();
@@ -167,6 +168,11 @@ void vcc_frame(void)
     }
 }
 
+void vcc_enable_scratch_disk(uint8_t *disk)
+{
+    if (disk == vcc.disk.image) vcc.disk.scratch = disk;
+}
+
 void vcc_keyboard(uint64_t matrix)
 {
     if (matrix != vcc.keys) gime_event(2);
@@ -190,7 +196,11 @@ uint64_t vcc_key(unsigned ch)
     switch (ch) {
     case ' ': return UINT64_C(1) << 59;
     case '\r': case '\n': return UINT64_C(1) << 6;
-    case 8: case 127: return UINT64_C(1) << 43;
+    case VCC_KEY_CLEAR: return UINT64_C(1) << 14;
+    case VCC_KEY_UP: return UINT64_C(1) << 27;
+    case VCC_KEY_DOWN: return UINT64_C(1) << 35;
+    case VCC_KEY_RIGHT: return UINT64_C(1) << 51;
+    case VCC_KEY_LEFT: case 8: case 127: return UINT64_C(1) << 43;
     case 27: return UINT64_C(1) << 22;
     case '"': return shift | vcc_key('2');
     case '!': return shift | vcc_key('1');

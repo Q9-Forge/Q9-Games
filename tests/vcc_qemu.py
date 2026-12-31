@@ -18,7 +18,9 @@ from test_usb import exchange
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('build', type=Path)
-parser.add_argument('--joust', type=Path, nargs=3, metavar=('BASIC_ROM','DISK_ROM','DSK'))
+game = parser.add_mutually_exclusive_group()
+game.add_argument('--joust', type=Path, nargs=3, metavar=('BASIC_ROM','DISK_ROM','DSK'))
+game.add_argument('--pacos9', type=Path, nargs=3, metavar=('BASIC_ROM','DISK_ROM','DSK'))
 args = parser.parse_args()
 build = args.build.resolve()
 root = build / 'rootfs/Q9X64'
@@ -28,9 +30,10 @@ with TemporaryDirectory() as tmp:
     files = {path.relative_to(root.parent).as_posix(): path.read_bytes()
              for path in root.rglob('*') if path.is_file()}
     files['Q9X64/CMDS/vcc'] = module.read_bytes()
-    media = ['coco3.rom', 'disk11.rom', 'joust.dsk']
-    if args.joust:
-        for name, path in zip(media, args.joust):
+    media = ['coco3.rom', 'disk11.rom', 'pacos9.dsk' if args.pacos9 else 'joust.dsk']
+    image = args.pacos9 or args.joust
+    if image:
+        for name, path in zip(media, image):
             files['Q9X64/GAMES/' + name] = path.read_bytes()
     partitioned = fat(files, work)
     disk = work / 'disk.img'
@@ -54,11 +57,12 @@ with TemporaryDirectory() as tmp:
             assert b'VCC 6809 diagnostic passed (reset, stack, memory and IRQ)' in reply, reply
             assert b'VCC CoCo 3 I/O diagnostic passed' in reply, reply
             print('PASS native x86-64 VCC CPU and I/O diagnostics in QEMU')
-            if args.joust:
+            if image:
                 paths = ' '.join('/dd/GAMES/' + name for name in media)
-                reply = exchange(vm, f'vcc --boot-test {paths} JOUST', timeout=60)
+                command = '--dos' if args.pacos9 else 'JOUST'
+                reply = exchange(vm, f'vcc --boot-test {paths} {command}', timeout=60)
                 report = re.search(rb'VCC boot check: (\d+) sector reads, screen ([0-9a-f]+) -> ([0-9a-f]+)', reply)
-                assert report and int(report[1]) >= 500 and report[2] != report[3] and b'GIME graphics active' in reply, reply
+                assert report and int(report[1]) >= (380 if args.pacos9 else 500) and report[2] != report[3] and b'GIME graphics active' in reply, reply
                 print(report[0].decode())
         finally:
             vm.kill()

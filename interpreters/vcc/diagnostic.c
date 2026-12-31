@@ -71,6 +71,21 @@ static int io_diagnostic(void)
     if (MemRead8(0xff00)&1) return 1;
     vcc_keyboard(0);
     if (!(MemRead8(0xff00)&1)) return 1;
+    vcc_keyboard(vcc_key(' '));
+    MemWrite8(0x7f,0xff02); /* Keyboard scan sees Space and no extra row. */
+    if ((MemRead8(0xff00)&0x7f)!=0x77) return 1;
+    MemWrite8(0xff,0xff02); /* Space leaves the joystick buttons released. */
+    if ((MemRead8(0xff00)&0x7f)!=0x7f) return 1;
+    vcc_keyboard(0);
+    static const unsigned keys[] = {VCC_KEY_CLEAR, VCC_KEY_UP, VCC_KEY_DOWN, VCC_KEY_RIGHT, VCC_KEY_LEFT};
+    static const uint8_t columns[] = {1,3,4,6,5};
+    for (unsigned i=0;i<sizeof keys/sizeof keys[0];++i) {
+        vcc_keyboard(vcc_key(keys[i]));
+        MemWrite8((uint8_t)~(1u<<columns[i]),0xff02);
+        if ((MemRead8(0xff00)&0x7f)!=(i ? 0x77 : 0x3f)) return 1;
+    }
+    vcc_keyboard(0);
+    MemWrite8(0xff,0xff02);
     MemWrite8(4,0xff21);
     MemWrite8(32<<2,0xff20);
     vcc_joystick(63,0,1);
@@ -85,6 +100,23 @@ static int io_diagnostic(void)
     for (unsigned i=0;i<6;++i) vcc_fdc_tick(&vcc.disk);
     MemWrite8(0xa0,0xff48);
     if (!(MemRead8(0xff48)&64) || vcc_disk_reads()!=1) return 1;
+
+    static uint8_t rbf[2*VCC_TRACK_BYTES] = {
+        [2]=2*VCC_SECTORS, [3]=VCC_SECTORS, [16]=3, [18]=VCC_SECTORS,
+        [VCC_TRACK_BYTES]=0x5a
+    };
+    vcc_reset(basic,disk_rom,sizeof disk_rom,rbf,sizeof rbf);
+    vcc_enable_scratch_disk(rbf);
+    MemWrite8(9,0xff40);
+    MemWrite8(1,0xff4a);
+    MemWrite8(0x80,0xff48);
+    MemWrite8(0x49,0xff40); /* NitrOS-9 changes the head after issuing READ. */
+    if (MemRead8(0xff4b)!=0x5a) return 1;
+    MemWrite8(0xd0,0xff48);
+    MemWrite8(0xa0,0xff48);
+    for (unsigned i=0;i<VCC_SECTOR_BYTES;++i) MemWrite8(i,0xff4b);
+    for (unsigned i=0;i<6;++i) vcc_fdc_tick(&vcc.disk);
+    if (MemRead8(0xff48) || rbf[0] || rbf[VCC_TRACK_BYTES+255]!=255) return 1;
     return 0;
 }
 

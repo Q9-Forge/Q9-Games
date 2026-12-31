@@ -23,16 +23,19 @@ def plan(target, media):
     check_command(target, 'vcc', command.read_bytes(), sync)
     paths = layout['media']
     sizes = {'basic': {32768}, 'disk_rom': {8192, 16384},
-             'joust': {tracks * 18 * 256 for tracks in (35, 40, 80)}}
-    for role in paths:
-        if media[role].stat().st_size not in sizes[role]:
+             'joust': {tracks * 18 * 256 for tracks in (35, 40, 80)},
+             'pacos9': {tracks * 18 * 256 for tracks in (35, 40, 70, 80, 160)}}
+    for role, path in media.items():
+        if path.stat().st_size not in sizes[role]:
             raise ValueError(f'Unexpected size for {role}: {media[role]}')
-    arguments = ' '.join('/dd/' + paths[role] for role in ('basic', 'disk_rom', 'joust'))
-    launcher = f'vcc <>>>/w {arguments} JOUST &\r'.encode('ascii')
-    return {layout['command']: command,
-            **{path: media[role] for role, path in paths.items()},
-            layout['launcher']: launcher,
-            layout['manifest']: manifest}
+    roms = ' '.join('/dd/' + paths[role] for role in ('basic', 'disk_rom'))
+    files = {layout['command']: command, **{paths[role]: path for role, path in media.items()},
+             layout['manifest']: manifest}
+    files[layout['launcher']] = f'vcc <>>>/w {roms} /dd/{paths["joust"]} JOUST &\r'.encode('ascii')
+    if 'pacos9' in media:
+        files[layout['pacos9_launcher']] = (
+            f'vcc <>>>/w {roms} /dd/{paths["pacos9"]} --dos --space-fire &\r'.encode('ascii'))
+    return files
 
 
 def directories(files):
@@ -65,6 +68,7 @@ def main():
     parser.add_argument('--basic', required=True, type=Path)
     parser.add_argument('--disk-rom', required=True, type=Path)
     parser.add_argument('--joust', required=True, type=Path)
+    parser.add_argument('--pacos9', type=Path, help='include a local bootable Pac-OS9 disk')
     output = parser.add_mutually_exclusive_group(required=True)
     output.add_argument('--stage', type=Path, help='assemble the package under this Q9 /dd tree')
     output.add_argument('--address', help='publish to an enrolled Q9 machine over SSH')
@@ -72,7 +76,10 @@ def main():
     args = parser.parse_args()
     if args.address and not args.identity:
         parser.error('--address requires the machine’s enrolled --identity')
-    files = plan(args.target, {'basic': args.basic, 'disk_rom': args.disk_rom, 'joust': args.joust})
+    media = {'basic': args.basic, 'disk_rom': args.disk_rom, 'joust': args.joust}
+    if args.pacos9:
+        media['pacos9'] = args.pacos9
+    files = plan(args.target, media)
     if args.stage:
         from distribution import stage
         stage(args.stage, files, index_name='vcc-files.json')
