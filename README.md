@@ -52,6 +52,11 @@ with `Q9_DD_SUBDIR=ZERO` this is the ZERO directory. Keep the Pi 400 files
 in the partition root. Use `Q9_ARM32_OUT=build/shared` for the test when
 using the shared-card build.
 
+To assemble and verify one manifest covering the OS and selected games, run
+`python3 zero.py --os-build /path/to/arm32-build`. The combined tree is under
+`build/zero/system/DD` and its managed file list is beside it. The verifier
+checks the ARM32 modules, installed desktop resources, and selected games.
+
 The test uses QEMU and mtools with a disposable FAT32 image. It saves and
 restores Beacon across two boots, checks both FATs and runs Raaka-Tu,
 Kalah and Bayou Crossing. A writable build is required. At the shell run
