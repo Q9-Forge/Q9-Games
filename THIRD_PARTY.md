@@ -16,6 +16,10 @@ other resources downloaded, supplied locally or generated from upstream files.
   for build details. Preserve the GPL terms and provide corresponding source
   when distributing the combined interpreter.
 
+- **VCC** by Joseph Forgione. The [build adapter](interpreters/vcc/upstream.py)
+  verifies and prepares the pinned GPL-3.0-or-later CPU core. See the
+  [VCC CoCo 3 guide](interpreters/vcc/README.md).
+
 ## Game content and libraries
 
 - **Adventure Department** by Joakim Riedel (Monotio). The build downloads
